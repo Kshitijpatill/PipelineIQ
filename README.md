@@ -48,11 +48,35 @@ PipelineIQ/
 
 ## Setup
 
-Tested with Python 3.12.
+Tested with Python 3.14.
+
+1. Create and activate a virtual environment:
 
 ```bash
+python -m venv .venv
+```
+
+- **Windows (PowerShell):**
+  ```powershell
+  .\.venv\Scripts\Activate.ps1
+  ```
+- **Windows (CMD):**
+  ```cmd
+  .venv\Scripts\activate.bat
+  ```
+- **macOS / Linux:**
+  ```bash
+  source .venv/bin/activate
+  ```
+
+2. Install dependencies:
+
+```bash
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
+
+> **Quick Start:** Pre-trained model artifacts are already included in `models/`, so you can jump straight to [Start API And Web UI](#start-api-and-web-ui) (`uvicorn api.main:app --reload`) without retraining first.
 
 ## Data Sources
 
