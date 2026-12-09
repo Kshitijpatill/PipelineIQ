@@ -6,6 +6,18 @@ import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
 
+LEAKAGE_AND_META_COLS = [
+    "build_id",
+    "branch",
+    "language",
+    "timestamp",
+    "exit_code",
+    "error_count",
+    "warning_count",
+    "log_line_count",
+]
+
+
 def engineer_features(df):
     data = df.copy()
     data["is_weekend"] = (data["day_of_week"] >= 5).astype(int)
@@ -15,7 +27,7 @@ def engineer_features(df):
     data["is_short_message"] = (data["commit_msg_length"] < 15).astype(int)
     data["branch_risk"] = data["branch"].map({"main": 0, "feature": 1, "hotfix": 2, "release": 1}).fillna(1).astype(int)
     data = pd.get_dummies(data, columns=["language"], prefix="lang")
-    return data.drop(columns=["build_id", "branch", "language"], errors="ignore")
+    return data.drop(columns=LEAKAGE_AND_META_COLS, errors="ignore")
 
 
 def preprocess_data(df, fit_scaler=False, scaler=None):
@@ -44,6 +56,20 @@ def preprocess_data(df, fit_scaler=False, scaler=None):
     return X_scaled, y, scaler
 
 
+def chronological_split_df(df, test_size=0.2):
+    """Sort builds chronologically and split into past (train) and future (test) partitions."""
+    if "timestamp" in df.columns:
+        ordered = df.assign(_sort_ts=pd.to_datetime(df["timestamp"], errors="coerce"))
+        ordered = ordered.sort_values("_sort_ts", kind="mergesort").drop(columns=["_sort_ts"]).reset_index(drop=True)
+    elif "build_id" in df.columns:
+        ordered = df.sort_values("build_id", kind="mergesort").reset_index(drop=True)
+    else:
+        ordered = df.reset_index(drop=True)
+
+    split_idx = int(len(ordered) * (1 - test_size))
+    return ordered.iloc[:split_idx].copy(), ordered.iloc[split_idx:].copy()
+
+
 def load_and_preprocess(csv_path, fit_scaler=True, scaler=None):
     df = pd.read_csv(csv_path)
     return preprocess_data(df, fit_scaler=fit_scaler, scaler=scaler)
@@ -63,12 +89,9 @@ def main():
         y.to_csv(data_dir / "target.csv", index=False)
     joblib.dump(scaler, models_dir / "scaler.pkl")
 
-    print("Feature names:")
+    print("Pre-build isolated features:")
     for feature in X.columns:
         print(f"- {feature}")
-    print(f"Saved features to {data_dir / 'features.csv'}")
-    print(f"Saved target to {data_dir / 'target.csv'}")
-    print(f"Saved scaler to {models_dir / 'scaler.pkl'}")
 
 
 if __name__ == "__main__":

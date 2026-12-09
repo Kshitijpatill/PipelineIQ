@@ -1,16 +1,23 @@
 {
-  "model_type": "RandomForest",
+  "model_type": "XGBoost",
   "data_source": "travis",
-  "training_date": "2026-05-12T20:33:17.654114+00:00",
-  "f1_score": 1.0,
-  "f2_score": 1.0,
-  "auc_roc": 1.0,
-  "precision": 1.0,
-  "recall": 1.0,
-  "decision_threshold": 0.12,
-  "predicted_fail_rate": 0.19975,
-  "n_features": 23,
+  "evaluation_strategy": "chronological_80_20",
+  "training_date": "2026-12-09T18:14:04.458935+00:00",
+  "f1_score": 0.39138134592680046,
+  "f2_score": 0.5873493975903614,
+  "auc_roc": 0.6925354227806308,
+  "precision": 0.2515174506828528,
+  "recall": 0.8816489361702128,
+  "decision_threshold": 0.37,
+  "predicted_fail_rate": 0.659,
+  "n_features": 18,
   "n_train_samples": 16000,
   "n_test_samples": 4000,
-  "best_params": {}
+  "best_params": {
+    "max_depth": 3,
+    "n_estimators": 131,
+    "learning_rate": 0.030209295350159166,
+    "subsample": 0.8146121110977175,
+    "colsample_bytree": 0.7908910277754405
+  }
 }

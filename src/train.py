@@ -10,7 +10,6 @@ import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score, fbeta_score, precision_score, recall_score, roc_auc_score
-from sklearn.model_selection import train_test_split
 from xgboost import XGBClassifier
 
 BASE_DIR = Path(__file__).parent.parent
@@ -229,6 +228,10 @@ def main():
         logs_dir=args.logs_dir,
         max_rows=args.max_rows,
     )
+    # Sort chronologically before preprocessing to prevent future-to-past data leakage
+    sort_col = "timestamp" if "timestamp" in df.columns else "build_id"
+    df = df.sort_values(sort_col).reset_index(drop=True)
+
     X, y, scaler = preprocess_data(df, fit_scaler=True)
     X.to_csv(data_dir / "features.csv", index=False)
     y.to_csv(data_dir / "target.csv", index=False)
@@ -237,15 +240,13 @@ def main():
     print("Class distribution:")
     print(y.value_counts().sort_index())
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X,
-        y,
-        test_size=0.2,
-        stratify=y,
-        random_state=42,
-    )
-    print(f"Train size: {len(X_train)}")
-    print(f"Test size: {len(X_test)}")
+    # Strict 80/20 Chronological Split (Train on earlier builds, Test on latest 20%)
+    split_idx = int(len(X) * 0.8)
+    X_train, X_test = X.iloc[:split_idx], X.iloc[split_idx:]
+    y_train, y_test = y.iloc[:split_idx], y.iloc[split_idx:]
+
+    print(f"Chronological Train size: {len(X_train)}")
+    print(f"Chronological Test size: {len(X_test)}")
 
     all_results = train_baseline_models(X_train, X_test, y_train, y_test)
     scale_pos_weight = (y_train == 0).sum() / (y_train == 1).sum()
@@ -257,13 +258,14 @@ def main():
 
     joblib.dump(best_result["model"], models_dir / "best_model.pkl")
     joblib.dump(scaler, models_dir / "scaler.pkl")
-    joblib.dump(list(X.columns), models_dir / "feature_names.pkl")
+    joblib.dump(list(X_train.columns), models_dir / "feature_names.pkl")
     comparison.to_csv(models_dir / "model_comparison.csv")
 
     metrics = best_result["metrics"]
     model_meta = {
         "model_type": best_model_name,
         "data_source": args.data_source,
+        "evaluation_strategy": "chronological_80_20",
         "training_date": datetime.now(timezone.utc).isoformat(),
         "f1_score": metrics["f1_score"],
         "f2_score": metrics["f2_score"],
@@ -272,7 +274,7 @@ def main():
         "recall": metrics["recall"],
         "decision_threshold": metrics["threshold"],
         "predicted_fail_rate": metrics["predicted_fail_rate"],
-        "n_features": X.shape[1],
+        "n_features": X_train.shape[1],
         "n_train_samples": len(X_train),
         "n_test_samples": len(X_test),
         "best_params": best_result.get("best_params", {}),

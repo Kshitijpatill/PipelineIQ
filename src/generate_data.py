@@ -33,6 +33,7 @@ def generate_builds_dataset(n_samples=10000, random_state=42):
     fail_probability = np.clip(fail_probability, 0, 1)
 
     result = rng.binomial(1, fail_probability)
+    timestamps = pd.date_range("2025-01-01", periods=n_samples, freq="15min").strftime("%Y-%m-%dT%H:%M:%S")
 
     return pd.DataFrame(
         {
@@ -47,6 +48,7 @@ def generate_builds_dataset(n_samples=10000, random_state=42):
             "day_of_week": day_of_week,
             "language": language,
             "prior_failure_rate": prior_failure_rate,
+            "timestamp": timestamps,
             "result": result,
         }
     )

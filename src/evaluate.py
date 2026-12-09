@@ -6,13 +6,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import shap
-from sklearn.model_selection import train_test_split
 
 BASE_DIR = Path(__file__).parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from src.preprocess import preprocess_data
+from src.preprocess import chronological_split_df, preprocess_data
 
 
 def _positive_class_shap_values(shap_values):
@@ -28,10 +27,16 @@ def _positive_class_shap_values(shap_values):
     return values
 
 
+def _build_explainer(model, background):
+    if hasattr(model, "coef_") and not hasattr(model, "estimators_"):
+        return shap.LinearExplainer(model, background)
+    return shap.TreeExplainer(model)
+
+
 def generate_shap_plots(model, X_test, output_dir):
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    explainer = shap.TreeExplainer(model)
+    explainer = _build_explainer(model, X_test)
     shap_values = explainer.shap_values(X_test)
     shap_values = _positive_class_shap_values(shap_values)
 
@@ -79,16 +84,10 @@ def main():
     feature_names = joblib.load(models_dir / "feature_names.pkl")
 
     df = pd.read_csv(data_dir / "builds.csv")
-    X, y, _ = preprocess_data(df, fit_scaler=False, scaler=scaler)
-    X = X.reindex(columns=feature_names, fill_value=0)
+    _, df_test = chronological_split_df(df, test_size=0.2)
+    X_test, _, _ = preprocess_data(df_test, fit_scaler=False, scaler=scaler)
+    X_test = X_test.reindex(columns=feature_names, fill_value=0)
 
-    _, X_test, _, _ = train_test_split(
-        X,
-        y,
-        test_size=0.2,
-        stratify=y,
-        random_state=42,
-    )
     generate_shap_plots(model, X_test, reports_dir)
     print("SHAP plots saved to reports/")
 

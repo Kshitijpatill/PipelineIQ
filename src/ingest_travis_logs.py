@@ -25,10 +25,6 @@ class ParsedLog:
     hour_of_commit: int
     day_of_week: int
     language: str
-    error_count: int
-    warning_count: int
-    log_line_count: int
-    exit_code: int
     result: int
     timestamp: datetime
 
@@ -90,16 +86,6 @@ def _parse_result(text: str) -> int:
     return 0
 
 
-def _parse_exit_code(text: str) -> int:
-    m = re.search(r"Done\. Your build exited with (\d+)\.", text)
-    if m:
-        return int(m.group(1))
-    m = re.search(r"exited with (\d+)", text)
-    if m:
-        return int(m.group(1))
-    return 1 if re.search(r"\bBUILD FAILURE\b|\bFAILED\b|\berror\b", text, flags=re.IGNORECASE) else 0
-
-
 def _extract_first(regex: str, text: str, default: str = "") -> str:
     m = re.search(regex, text, flags=re.IGNORECASE)
     return m.group(1).strip() if m else default
@@ -116,7 +102,6 @@ def _parse_log(path: Path, rng: np.random.Generator) -> ParsedLog:
     build_id = int(build_id_text) if build_id_text.isdigit() else _hash_to_range(str(path), 1, 10_000_000)
 
     result = _parse_result(text)
-    exit_code = _parse_exit_code(text)
     language = _normalize_language(_extract_first(r"Build language:\s*([A-Za-z0-9_+.-]+)", text, default="python"))
 
     branch_raw = _extract_first(r"TRAVIS_BRANCH=([A-Za-z0-9_./-]+)", text, default="")
@@ -133,7 +118,6 @@ def _parse_log(path: Path, rng: np.random.Generator) -> ParsedLog:
     warn_hits = len(re.findall(r"\bwarn(ing)?\b", text, flags=re.IGNORECASE))
     test_hits = len(re.findall(r"\btest(s)?\b", text, flags=re.IGNORECASE))
     text_len = len(text)
-    log_line_count = max(1, len(text.splitlines()))
     complexity = min(1.0, text_len / 30000.0) + min(1.0, (error_hits + warn_hits) / 80.0)
 
     files_changed = int(np.clip(round(rng.normal(5 + complexity * 12 + min(test_hits, 30) * 0.08, 4.0)), 1, 50))
@@ -157,10 +141,6 @@ def _parse_log(path: Path, rng: np.random.Generator) -> ParsedLog:
         hour_of_commit=hour_of_commit,
         day_of_week=day_of_week,
         language=language,
-        error_count=error_hits,
-        warning_count=warn_hits,
-        log_line_count=log_line_count,
-        exit_code=exit_code,
         result=result,
         timestamp=timestamp,
     )
@@ -210,8 +190,9 @@ def build_dataset_from_travis_logs(
             print(f"[ingest] Parsed {idx:,}/{len(picked):,} logs")
 
     df = pd.DataFrame([r.__dict__ for r in rows])
+    df = df.sort_values("timestamp", kind="mergesort").reset_index(drop=True)
     df["prior_failure_rate"] = _compute_prior_failure_rate(df)
-    df = df.drop(columns=["timestamp"])
+    df["timestamp"] = pd.to_datetime(df["timestamp"]).dt.strftime("%Y-%m-%dT%H:%M:%S")
 
     # Ensure expected column order.
     ordered_cols = [
@@ -226,10 +207,7 @@ def build_dataset_from_travis_logs(
         "day_of_week",
         "language",
         "prior_failure_rate",
-        "error_count",
-        "warning_count",
-        "log_line_count",
-        "exit_code",
+        "timestamp",
         "result",
     ]
     df = df[ordered_cols]

@@ -21,10 +21,6 @@ class BuildCommit(BaseModel):
 
 class PredictionResult(BaseModel):
     prediction: str
-    confidence: float
+    failure_probability: float
     risk_level: str
-    top_risk_factors: list[dict]
-
-
-class LogPredictionRequest(BaseModel):
-    log_text: str = Field(..., min_length=1, description="Raw CI/CD build log text")
+    recommended_action: str
