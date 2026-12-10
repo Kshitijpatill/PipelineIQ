@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CI/CD Build Failure Predictor</title>
+    <title>PipelineIQ — Pre-Build CI/CD Failure Predictor</title>
+    <link rel="icon" type="image/x-icon" href="/pipelineiq-favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -379,9 +380,16 @@
         background: var(--green-2);
       }
 
+      .risk-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-top: 16px;
+      }
+
       .risk {
         display: inline-block;
-        margin-top: 16px;
         padding: 7px 10px;
         border-radius: 3px;
         background: var(--beige);
@@ -389,6 +397,12 @@
         font-weight: 850;
         text-transform: uppercase;
         font-size: 0.76rem;
+      }
+
+      .action-note {
+        color: var(--ink);
+        font-size: 0.84rem;
+        font-weight: 650;
       }
 
       .factors,
@@ -506,12 +520,6 @@
       <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
         <path d="M20 6 9 17l-5-5" />
       </symbol>
-      <symbol id="icon-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 19h16" />
-        <path d="M7 16V9" />
-        <path d="M12 16V5" />
-        <path d="M17 16v-4" />
-      </symbol>
       <symbol id="icon-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
         <ellipse cx="12" cy="5" rx="7" ry="3" />
         <path d="M5 5v7c0 1.7 3.1 3 7 3s7-1.3 7-3V5" />
@@ -521,8 +529,8 @@
     <main>
       <header>
         <div>
-          <h1>CI/CD Build Failure Predictor</h1>
-          <p class="subtitle">Demo gate for raw build logs, commit metadata, XGBoost, and SHAP explanations</p>
+          <h1>PipelineIQ</h1>
+          <p class="subtitle">Pre-build CI/CD failure risk scoring, cost-aware gating, and SHAP explanations</p>
         </div>
         <div id="api-status" class="status-pill">Checking API...</div>
       </header>
@@ -532,11 +540,11 @@
           <div class="tabs">
             <button class="tab active" data-mode="preset">
               <svg class="icon"><use href="#icon-terminal"></use></svg>
-              <span>Preset Log</span>
+              <span>Preset Commit</span>
             </button>
             <button class="tab" data-mode="upload">
               <svg class="icon"><use href="#icon-upload"></use></svg>
-              <span>Custom Log</span>
+              <span>Custom Metadata</span>
             </button>
             <button class="tab" data-mode="manual">
               <svg class="icon"><use href="#icon-sliders"></use></svg>
@@ -545,36 +553,36 @@
           </div>
 
           <div id="preset-mode" class="mode active">
-            <h2><svg class="icon"><use href="#icon-terminal"></use></svg>Pre-built Demo Log</h2>
+            <h2><svg class="icon"><use href="#icon-terminal"></use></svg>Pre-Build Commit Snapshot</h2>
             <textarea id="preset-log" spellcheck="false"></textarea>
-            <p class="hint">This preset contains branch, timestamp, diff stats, language, author history, and failing test signals.</p>
+            <p class="hint">Evaluates strictly pre-build commit metadata (branch, timestamp, diff size, language, prior failure rate) before execution.</p>
             <div class="actions">
               <button id="run-preset" type="button">
                 <svg class="icon"><use href="#icon-spark"></use></svg>
-                <span>Run Preset Demo</span>
+                <span>Score High-Risk Preset</span>
               </button>
               <button id="load-safe-preset" class="secondary" type="button">
                 <svg class="icon"><use href="#icon-check"></use></svg>
-                <span>Load Passing Preset</span>
+                <span>Load Low-Risk Preset</span>
               </button>
             </div>
           </div>
 
           <div id="upload-mode" class="mode">
-            <h2><svg class="icon"><use href="#icon-upload"></use></svg>Upload Or Paste A Build Log</h2>
+            <h2><svg class="icon"><use href="#icon-upload"></use></svg>Upload Or Paste Commit Metadata</h2>
             <label>
-              Log file
+              Metadata file
               <input id="log-file" type="file" accept=".log,.txt,.out,text/plain" />
             </label>
-            <textarea id="custom-log" spellcheck="false" placeholder="Paste a Travis, GitHub Actions, Jenkins, or generic CI log here..."></textarea>
+            <textarea id="custom-log" spellcheck="false" placeholder="Paste commit/PR metadata (branch, author_id, files changed, lines added/deleted, prior_failure_rate)..."></textarea>
             <div class="actions">
               <button id="run-custom" type="button">
                 <svg class="icon"><use href="#icon-spark"></use></svg>
-                <span>Predict From Log</span>
+                <span>Predict Pre-Build Risk</span>
               </button>
               <button id="clear-custom" class="secondary" type="button">
                 <svg class="icon"><use href="#icon-terminal"></use></svg>
-                <span>Clear Log</span>
+                <span>Clear Input</span>
               </button>
             </div>
           </div>
@@ -633,11 +641,11 @@
               <div class="actions">
                 <button id="predict-button" type="submit">
                   <svg class="icon"><use href="#icon-spark"></use></svg>
-                  <span>Predict Build Outcome</span>
+                  <span>Predict Build Risk</span>
                 </button>
                 <button id="sync-log-fields" class="secondary" type="button">
                   <svg class="icon"><use href="#icon-database"></use></svg>
-                  <span>Use Current Log Fields</span>
+                  <span>Use Current Snapshot Fields</span>
                 </button>
               </div>
             </form>
@@ -646,18 +654,18 @@
 
         <div class="right-stack">
           <section id="result" class="panel">
-            <p class="empty">Run the preset demo or upload a log to see a prediction, confidence score, and SHAP risk factors.</p>
+            <p class="empty">Run a preset snapshot or enter commit metadata to view pre-build risk, gating action, and SHAP drivers.</p>
           </section>
           <section id="features" class="panel">
-            <h2><svg class="icon"><use href="#icon-database"></use></svg>Extracted Features</h2>
-            <p class="empty">Parsed log features will appear here before they are sent through the trained pipeline.</p>
+            <h2><svg class="icon"><use href="#icon-database"></use></svg>Extracted Pre-Build Features</h2>
+            <p class="empty">Pre-commit features will appear here before inference runs.</p>
           </section>
         </div>
       </div>
     </main>
 
     <script>
-      const failingPreset = `Build id: 982104
+      const highRiskPreset = `Build id: 982104
 author_id: 7
 branch: hotfix/payment-timeout
 language: Java
@@ -667,17 +675,9 @@ commit message length: 8
 files changed: 18
 lines added: 450
 lines deleted: 10
+prior_failure_rate: 0.65`;
 
-$ mvn test
-[INFO] Running payment.gateway.TimeoutPolicyTest
-[WARNING] Deprecated retry policy detected
-[ERROR] Tests run: 128, Failures: 4, Errors: 2, Skipped: 0
-[ERROR] payment.gateway.TimeoutPolicyTest.shouldRollbackOnProviderTimeout
-java.lang.AssertionError: expected:<COMMITTED> but was:<ROLLED_BACK>
-[ERROR] Build failure
-Done. Your build exited with 1.`;
-
-      const passingPreset = `Build id: 982205
+      const lowRiskPreset = `Build id: 982205
 author_id: 19
 branch: main
 language: Python
@@ -687,13 +687,7 @@ commit message length: 49
 files changed: 4
 lines added: 82
 lines deleted: 14
-
-$ pip install -r requirements.txt
-$ pytest
-tests/test_cache.py ................
-tests/test_api.py ..................
-====================== 42 passed in 18.4s ======================
-Done. Your build exited with 0.`;
+prior_failure_rate: 0.12`;
 
       const tabs = document.querySelectorAll(".tab");
       const modes = document.querySelectorAll(".mode");
@@ -708,7 +702,7 @@ Done. Your build exited with 0.`;
       const apiBase = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
       let latestFeatures = null;
 
-      presetLog.value = failingPreset;
+      presetLog.value = highRiskPreset;
 
       tabs.forEach((tab) => {
         tab.addEventListener("click", () => {
@@ -724,7 +718,7 @@ Done. Your build exited with 0.`;
       });
 
       document.getElementById("load-safe-preset").addEventListener("click", () => {
-        presetLog.value = passingPreset;
+        presetLog.value = lowRiskPreset;
       });
 
       document.getElementById("log-file").addEventListener("change", async (event) => {
@@ -784,23 +778,25 @@ Done. Your build exited with 0.`;
         const rows = Object.entries(features)
           .map(([key, value]) => `<div class="feature-row"><span>${key}</span><strong>${value}</strong></div>`)
           .join("");
-        featuresPanel.innerHTML = `<h2><svg class="icon"><use href="#icon-database"></use></svg>Extracted Features</h2><div class="features">${rows}</div>`;
+        featuresPanel.innerHTML = `<h2><svg class="icon"><use href="#icon-database"></use></svg>Extracted Pre-Build Features</h2><div class="features">${rows}</div>`;
       }
 
       function renderResult(data) {
-        const prediction = data.prediction || data.prediction?.prediction;
-        const payload = data.prediction ? data : data.prediction;
+        const payload = data && typeof data.prediction === "object" && data.prediction !== null ? data.prediction : data;
         const kind = payload.prediction === "FAIL" ? "fail" : "pass";
-        const percent = Math.round(payload.confidence * 100);
-        const maxImpact = Math.max(...payload.top_risk_factors.map((factor) => Math.abs(factor.impact)), 0.001);
-        const factors = payload.top_risk_factors
+        const failProb = typeof payload.failure_probability === "number" ? payload.failure_probability : payload.confidence;
+        const failPct = Math.round(failProb * 100);
+        const confPct = Math.round(payload.confidence * 100);
+        const factorsList = Array.isArray(payload.top_risk_factors) ? payload.top_risk_factors : [];
+        const maxImpact = Math.max(...factorsList.map((factor) => Math.abs(factor.impact)), 0.001);
+        const factors = factorsList
           .map((factor) => {
             const width = Math.max(4, (Math.abs(factor.impact) / maxImpact) * 100);
             return `
               <div>
                 <div class="factor-label">
                   <span>${factor.feature}</span>
-                  <strong>${factor.impact.toFixed(4)}</strong>
+                  <strong>${Number(factor.impact).toFixed(4)}</strong>
                 </div>
                 <div class="factor-track"><div class="factor-fill" style="width:${width}%"></div></div>
               </div>
@@ -811,17 +807,20 @@ Done. Your build exited with 0.`;
         result.innerHTML = `
           <div class="badge ${kind}">${payload.prediction}</div>
           <div class="metric">
-            <div class="metric-row"><span>Confidence</span><strong>${percent}%</strong></div>
-            <div class="track"><div class="fill" style="width:${percent}%"></div></div>
+            <div class="metric-row"><span>Failure Risk</span><strong>${failPct}% (Confidence ${confPct}%)</strong></div>
+            <div class="track"><div class="fill" style="width:${failPct}%"></div></div>
           </div>
-          <span class="risk">${payload.risk_level} risk</span>
+          <div class="risk-bar">
+            <span class="risk">${payload.risk_level} risk</span>
+            ${payload.recommended_action ? `<span class="action-note">${payload.recommended_action}</span>` : ""}
+          </div>
           <div class="factors">${factors}</div>
         `;
       }
 
       async function predictFromLog(logText) {
         if (!logText.trim()) {
-          renderError("Please provide a log before running prediction.");
+          renderError("Please provide commit metadata before running prediction.");
           return;
         }
         setLoading();
